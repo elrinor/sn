@@ -1,4 +1,4 @@
-#include <type_traits>
+#include <cstdint>
 
 #include <gtest/gtest.h> // NOLINT: not a C system header.
 
@@ -59,7 +59,58 @@ TEST(error, equality) {
     EXPECT_FALSE(a == b);
 }
 
-TEST(error, namespace) {
-    // sn::error must not be declared directly in sn, see the comment on sn::errors::error.
-    static_assert(std::is_same_v<sn::error, sn::errors::error>);
+TEST(error, quoted_keys) {
+    // Keys that aren't identifiers are quoted, so that the path can be read back unambiguously.
+    sn::error a("x");
+    a.prepend_path("b");
+    a.prepend_path("a");
+    EXPECT_EQ(a.path(), "a.b");
+
+    sn::error b("x");
+    b.prepend_path("a.b");
+    EXPECT_EQ(b.path(), "[\"a.b\"]");
+
+    sn::error c("x");
+    c.prepend_path("damage");
+    c.prepend_path("long sword");
+    c.prepend_path("weapons");
+    EXPECT_EQ(c.path(), "weapons[\"long sword\"].damage");
+    EXPECT_EQ(c.what(), "weapons[\"long sword\"].damage: x");
+
+    sn::error d("x");
+    d.prepend_path("y");
+    d.prepend_path("");
+    EXPECT_EQ(d.path(), "[\"\"].y");
+
+    sn::error e("x");
+    e.prepend_path("2");
+    e.prepend_path(2);
+    EXPECT_EQ(e.path(), "[2][\"2\"]");
+}
+
+TEST(error, escaped_keys) {
+    sn::error e("x");
+    e.prepend_path("a\"b\\c\nd\x01");
+    EXPECT_EQ(e.path(), "[\"a\\\"b\\\\c\\nd\\u0001\"]");
+}
+
+template<class T>
+concept prependable = requires(sn::error e, sn::error *err, T segment) {
+    e.prepend_path(segment);
+    sn::prepend_error_path(err, segment);
+};
+
+TEST(error, index_types) {
+    sn::error e("x");
+    e.prepend_path(std::uint8_t(3));
+    e.prepend_path(2ull);
+    e.prepend_path(1);
+    EXPECT_EQ(e.path(), "[1][2][3]");
+
+    // bool and characters are rejected, so that 'k' isn't printed as [107].
+    static_assert(prependable<int>);
+    static_assert(prependable<const char *>);
+    static_assert(!prependable<bool>);
+    static_assert(!prependable<char>);
+    static_assert(!prependable<char8_t>);
 }
