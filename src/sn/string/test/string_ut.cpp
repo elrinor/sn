@@ -6,6 +6,8 @@
 
 #include <gtest/gtest.h> // NOLINT: not a C system header.
 
+#include "sn/core/globals.h"
+#include "sn/reflection/class_reflection_data.h"
 #include "sn/string/string.h"
 #include "sn/string/detail/small_string_capacity.h"
 
@@ -566,13 +568,19 @@ TEST(string, short_numbers_dont_allocate) {
 
 namespace unsupportedns {
 struct unsupported {};
+
+template<class T>
+struct box {};
 } // namespace unsupportedns
 
 TEST(string, unsupported) {
-    // If sn::error were declared directly in namespace sn, ADL at sn's own extension point calls would find the
-    // user-facing sn::to_string / sn::from_string overloads that take sn::error *, and these checks would fail. See
+    // If any type in the calls below were declared directly in namespace sn, ADL would find the user-facing
+    // sn::to_string / sn::from_string, which have the extension point signatures, and these checks would fail. See
     // docs/error_handling.md.
     check_unsupported<unsupportedns::unsupported>();
+    check_unsupported<sn::case_sensitivity>();
+    check_unsupported<unsupportedns::box<sn::case_sensitivity>>();
+    check_unsupported<sn::class_reflection<>>();
 }
 
 TEST(string, number_error_messages) {

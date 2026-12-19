@@ -6,7 +6,10 @@
 
 #include "sn/core/tag.h"
 
-namespace sn {
+// Types in this file are declared in sn::reflection and brought into sn with using-declarations, for the same reason as
+// sn::error. See docs/error_handling.md.
+
+namespace sn::reflection {
 
 /**
  * Structure describing a reflected field.
@@ -33,4 +36,9 @@ struct class_reflection {
     explicit constexpr class_reflection(Fields... fields) : fields(fields...) {}
 };
 
+} // namespace sn::reflection
+
+namespace sn {
+using sn::reflection::field_reflection;
+using sn::reflection::class_reflection;
 } // namespace sn
