@@ -1,9 +1,5 @@
 #include "string_builtins.h"
 
-#if SN_USE_STRTOF
-#   include <cstdlib>
-#endif
-
 #include <cassert>
 #include <array>
 #include <charconv>
@@ -193,48 +189,6 @@ inline bool from_string(std::string_view src, T *dst, sn::error *err, Tags... ta
 }
 } // namespace detail_from_chars
 
-#if SN_USE_STRTOF
-namespace detail_strtofd {
-template<class T>
-inline T wrapped_strto(const char *str, const char **end) = delete;
-
-template<>
-inline float wrapped_strto<float>(const char *str, const char **end) {
-    return std::strtof(str, const_cast<char **>(end));
-}
-
-template<>
-inline double wrapped_strto<double>(const char *str, const char **end) {
-    return std::strtod(str, const_cast<char **>(end));
-}
-
-template<class T>
-inline bool from_string(std::string_view src, T *dst, sn::error *err) {
-    if (src.empty() || std::isspace(src[0]) || src[0] == '+') {
-        // We behave the same as std::from_chars and don't skip whitespaces and don't allow leading '+'.
-        sn::detail::report_number_from_string_error(src, dst, err, std::errc::invalid_argument);
-        return false;
-    }
-
-    const char *src_end = src.data() + src.size();
-    const char *end = src_end;
-    errno = 0; // strto* does not change errno on success.
-    T result = wrapped_strto<T>(src.data(), &end);
-    if ((result != 0 || errno == 0) && end == src_end) {
-        *dst = result;
-        return true;
-    }
-
-    if (result == 0 && errno == ERANGE) {
-        sn::detail::report_number_from_string_error(src, dst, err, std::errc::result_out_of_range);
-    } else {
-        sn::detail::report_number_from_string_error(src, dst, err, std::errc::invalid_argument); // Including tail non-number symbols.
-    }
-    return false;
-}
-} // namespace detail_strtofd
-#endif // SN_USE_STRTOF
-
 #if SN_USE_FAST_FLOAT
 namespace detail_fast_float {
 template<class T>
@@ -254,9 +208,7 @@ inline bool from_string(std::string_view src, T *dst, sn::error *err) {
 #define _SN_DEFINE_FORWARDING_STRING_FUNCTIONS(TYPE, FROM_STRING_NAMESPACE, ... /* TAGS */)                             \
     _SN_DEFINE_FORWARDING_FUNCTIONS(string, TYPE, std::string *, std::string_view, TYPE *, detail_to_chars, FROM_STRING_NAMESPACE, (__VA_ARGS__))
 
-#if SN_USE_STRTOF
-#   define SN_FLOAT_FROM_STRING_NAMESPACE detail_strtofd
-#elif SN_USE_FROM_CHARS
+#if SN_USE_FROM_CHARS
 #   define SN_FLOAT_FROM_STRING_NAMESPACE detail_from_chars
 #elif SN_USE_FAST_FLOAT
 #   define SN_FLOAT_FROM_STRING_NAMESPACE detail_fast_float

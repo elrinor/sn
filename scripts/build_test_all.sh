@@ -128,7 +128,6 @@ function build_test_one() {
 for BUILD_TYPE in "Debug" "Release"
 do
     build_test_one "$BUILD_TYPE" "build-$BUILD_TYPE-1" "fast_float_bundled" "funcsig"
-    build_test_one "$BUILD_TYPE" "build-$BUILD_TYPE-4" "strtof" "funcsig"
 
     # AppleClang and Android clang don't have floating-point std::from_chars
     if [[ "$BUILD_PLATFORM" != "darwin" && "$BUILD_PLATFORM" != "android" ]]; then
