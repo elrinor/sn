@@ -11,13 +11,14 @@ set(SN_STRING_SOURCES
     detail/string_builtins.cpp
     detail/string_builtins.h
     detail/string_dispatch.h
-    detail/string_exceptions.cpp
-    detail/string_exceptions.h
+    detail/string_errors.cpp
+    detail/string_errors.h
     detail/string_shortcuts.h)
 
 add_library(sn_string STATIC ${SN_STRING_SOURCES})
 add_library(sn::string ALIAS sn_string)
 target_link_libraries(sn_string PUBLIC sn_core sn_reflection sn_detail_ascii sn_detail_enum_table sn_detail_codegen)
+target_link_libraries(sn_string PRIVATE sn_detail_format)
 lint_target(sn_string)
 
 add_generate_headers(sn_string_generate_headers
@@ -67,7 +68,7 @@ if(SN_BUILD_TESTS)
         test/tester.h)
 
     add_executable(test_sn_string ${TEST_SN_STRING_SOURCES})
-    target_link_libraries(test_sn_string PUBLIC sn_string GTest::gtest GTest::gtest_main)
+    target_link_libraries(test_sn_string PUBLIC sn_string sn_detail_format GTest::gtest GTest::gtest_main)
     lint_target(test_sn_string)
 
     add_custom_target(run_test_sn_string

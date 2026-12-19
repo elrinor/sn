@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <utility> // For std::pair.
 #include <array>
-#include <algorithm> // For std::sort.
+#include <algorithm> // For std::sort, std::max.
 #include <tuple>
 #include <string>
 #include <string_view>
@@ -138,7 +138,15 @@ consteval auto make_from_string_storage(const to_string_array<size> &pairs) {
     }
 }
 
-template<case_sensitivity mode, std::size_t to_string_size, std::size_t from_string_size>
+template<std::size_t size>
+consteval std::size_t count_max_string_size(const to_string_array<size> &pairs) {
+    std::size_t result = 0;
+    for (const auto &[_, value] : pairs)
+        result = std::max(result, value.size());
+    return result;
+}
+
+template<case_sensitivity mode, std::size_t to_string_size, std::size_t from_string_size, std::size_t max_string_size>
 struct frozen_enum_table_base {
     // TODO(elric): #cpp23 this one should be consteval, but requires P2564 to work, which is in C++23. GCC and clang
     //              have it, but MSVC doesn't as of VS 2026 (14.51).
@@ -146,6 +154,8 @@ struct frozen_enum_table_base {
         to_string_map(to_string_pairs),
         from_string_map(from_string_pairs)
     {}
+
+    static constexpr std::size_t max_name_size = max_string_size;
 
     frozen::unordered_map<std::uint64_t, frozen::string, to_string_size> to_string_map;
     frozen::unordered_map<frozen::string, std::uint64_t, from_string_size> from_string_map;
@@ -158,8 +168,9 @@ struct frozen_enum_table_base {
     static constexpr auto total_key_count = type_erased_pairs.size();                                                   \
     static constexpr auto unique_key_count = sn::detail::count_unique_keys(type_erased_pairs);                          \
     static constexpr auto total_string_size = sn::detail::count_total_string_size(type_erased_pairs);                   \
+    static constexpr auto max_string_size = sn::detail::count_max_string_size(type_erased_pairs);                       \
     static constexpr auto from_string_storage = sn::detail::make_from_string_storage<CASE_SENSITIVITY, total_string_size>(type_erased_pairs); \
     static constexpr auto TABLE_NAME =                                                                                  \
-        sn::detail::enum_table<ENUM, CASE_SENSITIVITY, sn::detail::frozen_enum_table_base<CASE_SENSITIVITY, unique_key_count, total_key_count>>( \
+        sn::detail::enum_table<ENUM, CASE_SENSITIVITY, sn::detail::frozen_enum_table_base<CASE_SENSITIVITY, unique_key_count, total_key_count, max_string_size>>( \
             sn::detail::make_unique_to_string_array<unique_key_count>(type_erased_pairs),                               \
             from_string_storage.value());
