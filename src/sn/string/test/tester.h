@@ -37,10 +37,10 @@ inline std::string to_debug_string(Tags... tags) {
 }
 
 /**
- * Checks all ways of calling `sn::to_string` / `sn::from_string`, and that they agree with each other:
- * - The `bool` form with `nullptr` as the error.
- * - The `bool` form with an error, checking that the error is written on failure and left untouched on success.
- * - The `sn::expected` form, checking that `value()` throws an exception with the same message.
+ * Checks all ways of calling `sn::to_string` and `sn::from_string`, and that they agree:
+ * - The `bool` form with `nullptr` as `err`
+ * - The `bool` form with an `sn::error`, checking that it's written on failure and untouched on success
+ * - The `sn::expected` form, checking that `value()` throws with the same `what()`
  */
 template<class T>
 class tester {
@@ -212,7 +212,7 @@ private:
         EXPECT_EQ(nullptr_success, error_success);
         EXPECT_EQ(error_success, expected_result.has_value());
         if (error_success) {
-            EXPECT_EQ(error.message(), untouched); // Must not be touched on success.
+            EXPECT_TRUE(error == sn::error(std::string(untouched))); // Must not be touched on success.
             EXPECT_EQ(nullptr_result, error_result);
             if (expected_result.has_value())
                 EXPECT_EQ(*expected_result, error_result);
@@ -248,7 +248,7 @@ private:
         EXPECT_EQ(nullptr_success, error_success);
         EXPECT_EQ(error_success, expected_result.has_value());
         if (error_success) {
-            EXPECT_EQ(error.message(), untouched); // Must not be touched on success.
+            EXPECT_TRUE(error == sn::error(std::string(untouched))); // Must not be touched on success.
             EXPECT_EQ(nullptr_result, error_result);
             if (expected_result.has_value())
                 EXPECT_EQ(*expected_result, error_result);

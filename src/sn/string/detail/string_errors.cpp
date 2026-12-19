@@ -1,26 +1,28 @@
 #include "string_errors.h"
 
+#include <string>
+
 #include "sn/core/error.h"
 #include "sn/detail/format/format.h"
 
 namespace sn::detail {
 
-void report_from_string_error(sn::error &err, std::string_view type_name, std::string_view value, std::string_view reason) {
-    if (reason.empty()) {
-        err = sn::error(sn::detail::format("Cannot deserialize '{}' as '{}'", value, type_name));
-    } else {
-        err = sn::error(sn::detail::format("Cannot deserialize '{}' as '{}': {}", value, type_name, reason));
-    }
+sn::error make_from_string_error(std::string_view src, std::string_view type_name, std::string_view reason) {
+    if (reason.empty())
+        return sn::error(sn::detail::format("Cannot deserialize '{}' as '{}'", src, type_name));
+    return sn::error(sn::detail::format("Cannot deserialize '{}' as '{}': {}", src, type_name, reason));
 }
 
-void report_number_from_string_error(sn::error &err, std::string_view type_name, std::string_view value, std::errc error) {
-    if (error == std::errc::invalid_argument) {
-        err = sn::error(sn::detail::format("'{}' is not a number", value));
-    } else if (error == std::errc::result_out_of_range) {
-        err = sn::error(sn::detail::format("'{}' does not fit in the range of {}", value, type_name));
-    } else {
-        err = sn::error(sn::detail::format("{}: {}", value, std::make_error_code(error).message())); // TODO(elric): revisit error messages here.
-    }
+sn::error make_to_string_error(std::string_view type_name, std::string_view reason) {
+    if (reason.empty())
+        return sn::error(sn::detail::format("Cannot serialize value of type '{}' to string", type_name));
+    return sn::error(sn::detail::format("Cannot serialize value of type '{}' to string: {}", type_name, reason));
+}
+
+sn::error make_enum_to_string_error(std::string_view type_name, std::uint64_t value, bool is_signed) {
+    // Undo the cast to std::uint64_t in type_erase_enum_reflection() so that negative values print correctly.
+    std::string value_string = is_signed ? sn::detail::format("{}", static_cast<std::int64_t>(value)) : sn::detail::format("{}", value);
+    return sn::error(sn::detail::format("Cannot serialize provided enum value '{}' of type '{}' to string", value_string, type_name));
 }
 
 } // namespace sn::detail

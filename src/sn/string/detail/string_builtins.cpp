@@ -9,16 +9,43 @@
 #include <charconv>
 #include <concepts> // For std::integral.
 #include <string>
+#include <system_error>
+#include <type_traits>
 
 #if SN_USE_FAST_FLOAT
 #include <fast_float/fast_float.h>
 #endif
 
+#include "sn/core/error.h"
+#include "sn/core/type_name.h"
 #include "sn/detail/codegen/forwarding.h"
 #include "sn/detail/format/format.h"
+#include "sn/string/string.h"
 
 #include "small_string_capacity.h"
 #include "string_errors.h"
+
+namespace sn::detail {
+
+static sn::error make_number_from_string_error(std::string_view src, std::string_view type_name, std::errc error) {
+    if (error == std::errc::invalid_argument)
+        return sn::error(sn::detail::format("'{}' is not a number", src));
+    if (error == std::errc::result_out_of_range)
+        return sn::error(sn::detail::format("'{}' does not fit in the range of {}", src, type_name));
+    return make_from_string_error(src, type_name, std::make_error_code(error).message());
+}
+
+/**
+ * Reports a failed number conversion. Takes the arguments of the `from_string` call that failed, and the error code
+ * returned by `std::from_chars` or a similar function. Does nothing if `err` is `nullptr`.
+ */
+template<class T>
+void report_number_from_string_error(std::string_view src, [[maybe_unused]] T *dst, sn::error *err, std::errc error) {
+    if (err) [[unlikely]]
+        *err = make_number_from_string_error(src, sn::type_name<T>(), error);
+}
+
+} // namespace sn::detail
 
 namespace sn::detail::builtins {
 
@@ -91,7 +118,7 @@ bool from_string(std::string_view src, bool *dst, sn::error *err) {
         *dst = false;
         return true;
     } else {
-        sn::detail::report_from_string_error(src, dst, err);
+        sn::report_from_string_error(src, dst, err);
         return false;
     }
 }
@@ -179,6 +206,19 @@ inline std::from_chars_result wrapped_from_chars(const char *ptr, const char *en
     return std::from_chars(ptr, end, *value, base);
 }
 
+// Checks whether src is a minus sign followed by a nonzero number, e.g. "-1". Used for unsigned T, because
+// std::from_chars rejects the minus sign for unsigned types.
+template<class T, class... Tags>
+inline bool is_negated_number(std::string_view src, Tags... tags) {
+    if (!src.starts_with('-'))
+        return false;
+
+    T value = 0;
+    const char *end = src.data() + src.size();
+    std::from_chars_result result = wrapped_from_chars(src.data() + 1, end, &value, tags...);
+    return result.ptr == end && (result.ec == std::errc::result_out_of_range || (result.ec == std::errc() && value != 0));
+}
+
 template<class T, class... Tags>
 inline bool from_string(std::string_view src, T *dst, sn::error *err, Tags... tags) {
     const char *end = src.data() + src.size();
@@ -186,8 +226,15 @@ inline bool from_string(std::string_view src, T *dst, sn::error *err, Tags... ta
     if (result.ec == std::errc() && result.ptr == end) [[likely]]
         return true;
 
-    // Trailing non-number characters mean "not a number".
-    sn::detail::report_number_from_string_error(src, dst, err, result.ec == std::errc() ? std::errc::invalid_argument : result.ec);
+    // Characters after the number mean "not a number", even if the number itself is out of range.
+    std::errc error = result.ptr == end ? result.ec : std::errc::invalid_argument;
+
+    // For unsigned types, "-1" is out of range, not "not a number".
+    if constexpr (std::is_unsigned_v<T>)
+        if (err && error == std::errc::invalid_argument && is_negated_number<T>(src, tags...))
+            error = std::errc::result_out_of_range;
+
+    sn::detail::report_number_from_string_error(src, dst, err, error);
     return false;
 }
 } // namespace detail_from_chars
@@ -243,8 +290,8 @@ inline bool from_string(std::string_view src, T *dst, sn::error *err) {
     if (result.ec == std::errc() && result.ptr == end) [[likely]]
         return true;
 
-    // Trailing non-number characters mean "not a number".
-    sn::detail::report_number_from_string_error(src, dst, err, result.ec == std::errc() ? std::errc::invalid_argument : result.ec);
+    // Characters after the number mean "not a number", even if the number itself is out of range.
+    sn::detail::report_number_from_string_error(src, dst, err, result.ptr == end ? result.ec : std::errc::invalid_argument);
     return false;
 }
 } // namespace detail_fast_float

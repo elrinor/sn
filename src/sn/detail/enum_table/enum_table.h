@@ -1,11 +1,10 @@
 #pragma once
 
-#include <utility> // For std::forward.
-#include <string>
+#include <cstdint>
 #include <string_view>
+#include <type_traits>
+#include <utility> // For std::forward.
 
-#include "sn/core/error_fwd.h"
-#include "sn/core/type_name.h"
 #include "sn/core/globals.h"
 
 #include "universal_enum_table.h"
@@ -22,7 +21,10 @@ constexpr bool is_signed_ex_v = std::is_signed_v<typename std::conditional_t<std
 
 /**
  * Enum table to be used by different enum table implementations. All the actual work is done in the type-erased
- * `universal_enum_table`, this class is just a wrapper.
+ * `universal_enum_table`. This class only converts between `T` and `std::uint64_t`.
+ *
+ * Both functions return `false` if the value or the name is not in the table. The caller writes the error, because
+ * only the caller knows the format.
  *
  * @tparam T                            Enum type.
  * @tparam mode                         Case sensitivity mode.
@@ -32,14 +34,14 @@ template<class T, case_sensitivity mode, class Base>
 class enum_table {
 public:
     template<class... Args>
-    explicit constexpr enum_table(Args &&... args) : _table(mode, &sn::type_name<T>, is_signed_ex_v<T>, std::forward<Args>(args)...) {}
+    explicit constexpr enum_table(Args &&... args) : _table(mode, std::forward<Args>(args)...) {}
 
-    [[nodiscard]] bool to_string(T src, std::string *dst, sn::error *err) const {
-        return _table.to_string(static_cast<std::uint64_t>(src), dst, err);
+    [[nodiscard]] bool to_string(T src, std::string_view *dst) const {
+        return _table.to_string(static_cast<std::uint64_t>(src), dst);
     }
 
-    [[nodiscard]] bool from_string(std::string_view src, T *dst, sn::error *err) const {
-        auto result = _table.template from_string<mode>(src, err);
+    [[nodiscard]] bool from_string(std::string_view src, T *dst) const {
+        auto result = _table.template from_string<mode>(src);
         if (result.ok)
             *dst = static_cast<T>(result.value);
         return result.ok;
@@ -50,4 +52,3 @@ private:
 };
 
 } // namespace sn::detail
-

@@ -6,6 +6,7 @@
 #include "sn/core/error.h"
 #include "sn/core/expected.h"
 #include "sn/core/tag.h"
+#include "sn/core/type_name.h"
 #include "sn/@LOWER@/detail/@LOWER@_dispatch.h"
 #include "sn/@LOWER@/detail/@LOWER@_errors.h"
 
@@ -14,13 +15,13 @@ namespace sn {
 /**
  * Serializes `src` into `*dst`.
  *
- * This is also the signature of the extension point that you implement for your types, so it's what you call when
- * serializing nested values.
+ * Extension points for your types have the same signature. Call this function from them to serialize nested values,
+ * and pass `err` through.
  *
  * @param src                           Value to serialize.
- * @param dst                           Output. Unspecified on failure.
- * @param err                           Error output, can be `nullptr`. Written only on failure, so a single
- *                                      `sn::error` can be reused across calls.
+ * @param dst                           Output. Overwritten on success, unspecified on failure.
+ * @param err                           Error output, can be `nullptr`. Written only on failure, so one `sn::error`
+ *                                      can be reused across calls.
  * @param tags                          Tags, if any.
  * @return                              Whether serialization succeeded.
  */
@@ -38,23 +39,26 @@ template<class T, sn::concepts::tag... Tags>
  */
 template<class T, sn::concepts::tag... Tags>
 [[nodiscard]] sn::expected<@TYPE@> to_@LOWER@(const T &src, Tags... tags) {
-    @TYPE@ result;
+    sn::expected<@TYPE@> result;
     sn::error error;
-    if (!sn::detail::do_to_@LOWER@(src, &result, &error, tags...))
-        return std::unexpected(std::move(error));
+    if (!sn::detail::do_to_@LOWER@(src, &*result, &error, tags...)) [[unlikely]] {
+        if (error.message().empty()) // An extension point failed without saying why.
+            error = sn::detail::make_to_@LOWER@_error(sn::type_name<T>(), {});
+        result = std::unexpected(std::move(error));
+    }
     return result;
 }
 
 /**
  * Deserializes `src` into `*dst`.
  *
- * This is also the signature of the extension point that you implement for your types, so it's what you call when
- * deserializing nested values. Pass `nullptr` as `err` for speculative parsing, it never allocates.
+ * Extension points for your types have the same signature. Call this function from them to deserialize nested values,
+ * and pass `err` through. Pass `nullptr` as `err` for speculative parsing. `sn` then doesn't build an error.
  *
  * @param src                           Value to deserialize.
- * @param dst                           Output. Unspecified on failure.
- * @param err                           Error output, can be `nullptr`. Written only on failure, so a single
- *                                      `sn::error` can be reused across calls.
+ * @param dst                           Output. Overwritten on success, unspecified on failure.
+ * @param err                           Error output, can be `nullptr`. Written only on failure, so one `sn::error`
+ *                                      can be reused across calls.
  * @param tags                          Tags, if any.
  * @return                              Whether deserialization succeeded.
  */
@@ -72,19 +76,38 @@ template<class T, sn::concepts::tag... Tags>
  */
 template<class T, sn::concepts::tag... Tags>
 [[nodiscard]] sn::expected<T> from_@LOWER@(@SRC@, Tags... tags) {
-    T result;
+    sn::expected<T> result;
     sn::error error;
-    if (!sn::detail::do_from_@LOWER@(src, &result, &error, tags...))
-        return std::unexpected(std::move(error));
+    if (!sn::detail::do_from_@LOWER@(src, &*result, &error, tags...)) [[unlikely]] {
+        if (error.message().empty()) // An extension point failed without saying why.
+            error = sn::detail::make_from_@LOWER@_error(src, sn::type_name<T>(), {});
+        result = std::unexpected(std::move(error));
+    }
     return result;
 }
 
 /**
- * Reports that `src` couldn't be deserialized as `T`. To be used in `from_@LOWER@` extension points, takes the same
- * arguments.
+ * Reports that `src` couldn't be serialized. Call it from a `to_@LOWER@` extension point when serialization fails, and
+ * pass the extension point's own `src`, `dst` and `err`.
  *
- * Writes "Cannot deserialize '<src>' as '<T>': <reason>" into `*err`, or just "Cannot deserialize '<src>' as '<T>'" if
- * `reason` is empty. Does nothing if `err` is `nullptr`.
+ * Writes an error that names `T` and `reason` into `*err`. Does nothing if `err` is `nullptr`.
+ *
+ * @param src                           Value that couldn't be serialized, only used to deduce `T`.
+ * @param dst                           Output of the extension point, not used.
+ * @param err                           Error output, can be `nullptr`.
+ * @param reason                        Why it couldn't be serialized, can be empty.
+ */
+template<class T>
+void report_to_@LOWER@_error([[maybe_unused]] const T &src, [[maybe_unused]] @DST@, sn::error *err, std::string_view reason = {}) {
+    if (err) [[unlikely]]
+        *err = sn::detail::make_to_@LOWER@_error(sn::type_name<T>(), reason);
+}
+
+/**
+ * Reports that `src` couldn't be deserialized. Call it from a `from_@LOWER@` extension point when deserialization
+ * fails, and pass the extension point's own `src`, `dst` and `err`.
+ *
+ * Writes an error that names `src`, `T` and `reason` into `*err`. Does nothing if `err` is `nullptr`.
  *
  * @param src                           Value that couldn't be deserialized.
  * @param dst                           Output of the extension point, only used to deduce `T`.
@@ -92,8 +115,9 @@ template<class T, sn::concepts::tag... Tags>
  * @param reason                        Why it couldn't be deserialized, can be empty.
  */
 template<class T>
-void report_from_@LOWER@_error(@SRC@, T *dst, sn::error *err, std::string_view reason = {}) {
-    sn::detail::report_from_@LOWER@_error(src, dst, err, reason);
+void report_from_@LOWER@_error(@SRC@, [[maybe_unused]] T *dst, sn::error *err, std::string_view reason = {}) {
+    if (err) [[unlikely]]
+        *err = sn::detail::make_from_@LOWER@_error(src, sn::type_name<T>(), reason);
 }
 
 } // namespace sn

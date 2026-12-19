@@ -4,13 +4,10 @@
 #include <cassert>
 #include <cstdint>
 #include <utility> // For std::pair.
-#include <string>
 #include <string_view>
 
-#include "sn/core/error_fwd.h"
 #include "sn/core/globals.h"
 
-#include "enum_table_errors.h"
 #include "lowercase_buffer.h"
 
 namespace sn::detail {
@@ -18,46 +15,45 @@ namespace sn::detail {
 /**
  * Type-erased enum table implementation. Uses `std::uint64_t` internally to store enum values.
  *
- * @tparam Base                         Base table. Needs to expose `to_string_map` and `from_string_map` fields.
+ * It only looks values and names up and doesn't know about any format. It reports failures in its return value, and
+ * the caller writes the error.
+ *
+ * @tparam Base                         Base table. Needs to expose `to_string_map` and `from_string_map` fields, and a
+ *                                      `max_name_size` field with the size of the longest key in `from_string_map`.
  */
 template<class Base>
 struct universal_enum_table {
 public:
-    // sn::type_name is not constexpr b/c it has typeid() as one of its backends. Thus, we cannot use type name as an
-    // argument to a constexpr constructor. We can, however, use a pointer to a function doing what we need. This
-    // won't be a performance problem b/c it's on the cold (error-reporting) path.
-    using type_name_function = std::string_view (*)();
-
     template<class... Args>
-    constexpr universal_enum_table(case_sensitivity mode, type_name_function type_name, bool is_signed, Args &&... args):
+    explicit constexpr universal_enum_table(case_sensitivity mode, Args &&... args):
         _mode(mode),
-        _type_name(type_name),
-        _is_signed(is_signed),
         _base(std::forward<Args>(args)...)
     {}
 
-    // We're not following our own API conventions here mainly for the sake of better codegen.
-    // Both x86_64 and arm64 ABIs return structs up to 16 bytes in registers, and it makes a lot of sense to use this here.
-
+    // from_string returns a struct instead of taking a `dst` pointer. Both x86_64 and arm64 ABIs return structs up to
+    // 16 bytes in registers, which gives better codegen.
     struct from_string_result {
         std::uint64_t value = 0;
         bool ok = false;
     };
 
-    [[nodiscard]] bool to_string(std::uint64_t src, std::string *dst, sn::error *err) const {
+    [[nodiscard]] bool to_string(std::uint64_t src, std::string_view *dst) const {
         auto pos = _base.to_string_map.find(src);
-        if (pos == _base.to_string_map.end()) [[unlikely]] {
-            report_enum_to_string_error(_type_name, src, _is_signed, err);
+        if (pos == _base.to_string_map.end()) [[unlikely]]
             return false;
-        }
 
-        dst->assign(pos->second.data(), pos->second.size());
+        *dst = std::string_view(pos->second.data(), pos->second.size());
         return true;
     }
 
     template<case_sensitivity mode>
-    [[nodiscard]] from_string_result from_string(std::string_view src, sn::error *err) const {
+    [[nodiscard]] from_string_result from_string(std::string_view src) const {
         assert(_mode == mode);
+
+        // Longer input can't match any name. Returning early also keeps lowercase_buffer from allocating for long
+        // input.
+        if (src.size() > _base.max_name_size) [[unlikely]]
+            return {0, false};
 
         auto run = [&] (std::string_view key) -> from_string_result {
             auto pos = _base.from_string_map.find(key);
@@ -68,23 +64,16 @@ public:
             }
         };
 
-        from_string_result result;
         if constexpr (mode == case_insensitive) {
-            result = run(lowercase_buffer(src));
+            return run(lowercase_buffer(src));
         } else {
-            result = run(src);
+            return run(src);
         }
-
-        if (!result.ok) [[unlikely]]
-            report_enum_from_string_error(_type_name, src, err); // Note that we're reporting the original string.
-        return result;
     }
 
 private:
-    Base _base;
     case_sensitivity _mode;
-    type_name_function _type_name;
-    bool _is_signed;
+    Base _base;
 };
 
 

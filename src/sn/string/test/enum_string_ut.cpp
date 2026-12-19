@@ -103,6 +103,10 @@ TEST(string_enum, case_insensitive) {
     // Error message should have the original string, not the lowercased one.
     t.expect_failing_from_with_message("XyZ", "Cannot deserialize 'XyZ' as ");
 
+    // Input longer than any name fails before it's lowercased.
+    std::string long_input(1000, 'A');
+    t.expect_failing_from_with_message(long_input, "Cannot deserialize '" + long_input + "' as ");
+
     t.expect_valid_fromto({
         {"AAA", CI_VALUE_1},
         {"bbb", CI_VALUE_2},

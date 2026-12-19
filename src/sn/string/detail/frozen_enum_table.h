@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <utility> // For std::pair.
 #include <array>
-#include <algorithm> // For std::sort.
+#include <algorithm> // For std::sort, std::max.
 #include <tuple>
 #include <string>
 #include <string_view>
@@ -138,17 +138,27 @@ consteval auto make_from_string_storage(const to_string_array<size> &pairs) {
     }
 }
 
+template<std::size_t size>
+constexpr std::size_t max_key_size(const from_string_array<size> &pairs) {
+    std::size_t result = 0;
+    for (const auto &[key, _] : pairs)
+        result = std::max(result, key.size());
+    return result;
+}
+
 template<case_sensitivity mode, std::size_t to_string_size, std::size_t from_string_size>
 struct frozen_enum_table_base {
     // TODO(elric): #cpp23 this one should be consteval, but requires P2564 to work, which is in C++23. GCC and clang
     //              have it, but MSVC doesn't as of VS 2026 (14.51).
     constexpr frozen_enum_table_base(const to_string_array<to_string_size> &to_string_pairs, const from_string_array<from_string_size> &from_string_pairs) :
         to_string_map(to_string_pairs),
-        from_string_map(from_string_pairs)
+        from_string_map(from_string_pairs),
+        max_name_size(max_key_size(from_string_pairs))
     {}
 
     frozen::unordered_map<std::uint64_t, frozen::string, to_string_size> to_string_map;
     frozen::unordered_map<frozen::string, std::uint64_t, from_string_size> from_string_map;
+    std::size_t max_name_size;
 };
 
 } // namespace sn::detail

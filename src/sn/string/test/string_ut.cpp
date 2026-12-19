@@ -460,9 +460,73 @@ TEST(string, composite) {
     EXPECT_TRUE(no_comma.error().message().ends_with(": missing a comma")) << no_comma.error().message();
     EXPECT_EQ(no_comma.error().path(), "");
 
-    // Speculative parsing doesn't report anything.
+    // Fails the same way with nullptr as err.
     pointns::point p;
     EXPECT_FALSE(sn::from_string("1,zz", &p, nullptr));
+}
+
+namespace silentns {
+struct silent {};
+
+SN_DECLARE_STRING_FUNCTIONS(silent)
+
+bool to_string(const silent &, std::string *, sn::error *) {
+    return false;
+}
+
+bool from_string(std::string_view, silent *, sn::error *) {
+    return false;
+}
+} // namespace silentns
+
+TEST(string, failure_without_report) {
+    // An extension point that fails without reporting still gives a message in the sn::expected form.
+    sn::expected<std::string> to = sn::to_string(silentns::silent());
+    ASSERT_FALSE(to.has_value());
+    EXPECT_TRUE(to.error().message().starts_with("Cannot serialize value of type '")) << to.error().message();
+    EXPECT_TRUE(to.error().message().ends_with("silent' to string")) << to.error().message();
+
+    sn::expected<silentns::silent> from = sn::from_string<silentns::silent>("x");
+    ASSERT_FALSE(from.has_value());
+    EXPECT_TRUE(from.error().message().starts_with("Cannot deserialize 'x' as '")) << from.error().message();
+}
+
+namespace positivens {
+struct positive {
+    int value = 0;
+};
+
+SN_DECLARE_STRING_FUNCTIONS(positive)
+
+bool to_string(const positive &src, std::string *dst, sn::error *err) {
+    if (src.value <= 0) {
+        sn::report_to_string_error(src, dst, err, "must be positive");
+        return false;
+    }
+    return sn::to_string(src.value, dst, err);
+}
+
+bool from_string(std::string_view src, positive *dst, sn::error *err) {
+    if (!sn::from_string(src, &dst->value, err))
+        return false;
+    if (dst->value <= 0) {
+        sn::report_from_string_error(src, dst, err, "must be positive");
+        return false;
+    }
+    return true;
+}
+} // namespace positivens
+
+TEST(string, report_to_string_error) {
+    EXPECT_EQ(sn::to_string(positivens::positive{5}), "5");
+
+    sn::expected<std::string> result = sn::to_string(positivens::positive{-5});
+    ASSERT_FALSE(result.has_value());
+    EXPECT_TRUE(result.error().message().starts_with("Cannot serialize value of type '")) << result.error().message();
+    EXPECT_TRUE(result.error().message().ends_with("positive' to string: must be positive")) << result.error().message();
+
+    std::string dst;
+    EXPECT_FALSE(sn::to_string(positivens::positive{-5}, &dst, nullptr));
 }
 
 class Base {};
@@ -516,7 +580,18 @@ TEST(string, number_error_messages) {
     ti.expect_failing_from_with_message("zz", "'zz' is not a number");
     ti.expect_failing_from_with_message("1zz", "'1zz' is not a number");
     ti.expect_failing_from_with_message("99999999999999999999", "'99999999999999999999' does not fit in the range of int");
+    ti.expect_failing_from_with_message("99999999999999999999zz", "'99999999999999999999zz' is not a number");
+    ti.expect_failing_from_with_message("", "'' is not a number");
+
+    sn::detail::tester<unsigned int> tu;
+    tu.expect_failing_from_with_message("-1", "'-1' does not fit in the range of unsigned int");
+    tu.expect_failing_from_with_message("-99999999999999999999", "'-99999999999999999999' does not fit in the range of unsigned int");
+    tu.expect_failing_from_with_message("-0", "'-0' is not a number");
+    tu.expect_failing_from_with_message("-", "'-' is not a number");
+    tu.expect_failing_from_with_message("-zz", "'-zz' is not a number");
+    tu.expect_failing_from_with_message("-ff", "'-ff' does not fit in the range of unsigned int", tn::hex);
 
     sn::detail::tester<double> td;
     td.expect_failing_from_with_message("zz", "'zz' is not a number");
+    td.expect_failing_from_with_message("1e999zz", "'1e999zz' is not a number");
 }
