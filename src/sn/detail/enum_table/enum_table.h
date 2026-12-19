@@ -23,8 +23,8 @@ constexpr bool is_signed_ex_v = std::is_signed_v<typename std::conditional_t<std
  * Enum table to be used by different enum table implementations. All the actual work is done in the type-erased
  * `universal_enum_table`. This class only converts between `T` and `std::uint64_t`.
  *
- * Both functions return `false` if the value or the name is not in the table. The caller writes the error, because
- * only the caller knows the format.
+ * `to_string` and `from_string` return `false` if the value or the name is not in the table. The caller writes the
+ * error, because only the caller knows the format.
  *
  * @tparam T                            Enum type.
  * @tparam mode                         Case sensitivity mode.

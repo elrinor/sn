@@ -15,11 +15,11 @@ namespace sn::detail {
 /**
  * Type-erased enum table implementation. Uses `std::uint64_t` internally to store enum values.
  *
- * It only looks values and names up and doesn't know about any format. It reports failures in its return value, and
- * the caller writes the error.
+ * Looks up names by value and values by name, and doesn't know about any format. On failure it returns `false` or a
+ * result with `ok == false`, and the caller writes the error.
  *
- * @tparam Base                         Base table. Needs to expose `to_string_map` and `from_string_map` fields, and a
- *                                      `max_name_size` field with the size of the longest key in `from_string_map`.
+ * @tparam Base                         Base table. Needs to expose `to_string_map` and `from_string_map` fields, and
+ *                                      `static constexpr std::size_t max_name_size` with the size of the longest name.
  */
 template<class Base>
 struct universal_enum_table {
@@ -30,8 +30,8 @@ public:
         _base(std::forward<Args>(args)...)
     {}
 
-    // from_string returns a struct instead of taking a `dst` pointer. Both x86_64 and arm64 ABIs return structs up to
-    // 16 bytes in registers, which gives better codegen.
+    // from_string returns a struct instead of taking a `dst` pointer. The System V x86_64 and arm64 ABIs return structs
+    // of up to 16 bytes in registers, which gives better codegen.
     struct from_string_result {
         std::uint64_t value = 0;
         bool ok = false;
@@ -52,7 +52,7 @@ public:
 
         // Longer input can't match any name. Returning early also keeps lowercase_buffer from allocating for long
         // input.
-        if (src.size() > _base.max_name_size) [[unlikely]]
+        if (src.size() > Base::max_name_size) [[unlikely]]
             return {0, false};
 
         auto run = [&] (std::string_view key) -> from_string_result {

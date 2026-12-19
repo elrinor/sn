@@ -1,5 +1,8 @@
+#include <cstddef>
+#include <cstdint>
 #include <ostream>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <utility> // For std::to_underlying.
 
@@ -7,6 +10,7 @@
 
 #include "sn/core/type_name.h"
 #include "sn/core/tag.h"
+#include "sn/detail/enum_table/universal_enum_table.h"
 #include "sn/reflection/enum_reflection.h"
 #include "sn/string/enum_string.h"
 
@@ -97,13 +101,44 @@ SN_DEFINE_ENUM_REFLECTION(ci_test_enum, ({
 }))
 SN_DEFINE_ENUM_STRING_FUNCTIONS(ci_test_enum, sn::case_insensitive)
 
+// A from_string_map that counts lookups and never finds anything.
+struct counting_map {
+    int *lookups;
+
+    const std::pair<std::string_view, std::uint64_t> *find(std::string_view) const {
+        ++*lookups;
+        return end();
+    }
+
+    const std::pair<std::string_view, std::uint64_t> *end() const {
+        return nullptr;
+    }
+};
+
+struct counting_base {
+    static constexpr std::size_t max_name_size = 3;
+    counting_map from_string_map;
+};
+
+TEST(string_enum, long_input_is_not_looked_up) {
+    int lookups = 0;
+    universal_enum_table<counting_base> table(sn::case_insensitive, counting_base{{&lookups}});
+
+    EXPECT_FALSE(table.from_string<sn::case_insensitive>("abc").ok);
+    EXPECT_EQ(lookups, 1);
+
+    // Longer than any name, so there's no lookup, and nothing is lowercased.
+    EXPECT_FALSE(table.from_string<sn::case_insensitive>("abcd").ok);
+    EXPECT_EQ(lookups, 1);
+}
+
 TEST(string_enum, case_insensitive) {
     tester<ci_test_enum> t;
 
     // Error message should have the original string, not the lowercased one.
     t.expect_failing_from_with_message("XyZ", "Cannot deserialize 'XyZ' as ");
 
-    // Input longer than any name fails before it's lowercased.
+    // Input longer than any name fails, and the message has the original string.
     std::string long_input(1000, 'A');
     t.expect_failing_from_with_message(long_input, "Cannot deserialize '" + long_input + "' as ");
 
