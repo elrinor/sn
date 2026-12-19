@@ -9,8 +9,8 @@ namespace sn {
 /**
  * Result of `sn` conversion functions, a value or an `sn::error`.
  *
- * `value()` throws `sn::bad_expected_access`. Its `what()` returns `sn::error::what()`. See the specialization of
- * `std::bad_expected_access` in `error.h`.
+ * `value()` throws `sn::bad_expected_access` if there's no value. The exception's `what()` returns `sn::error::what()`.
+ * See the specialization of `std::bad_expected_access` in `error.h`.
  *
  * @tparam T                            Value type.
  */

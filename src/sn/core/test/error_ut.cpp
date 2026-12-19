@@ -48,6 +48,15 @@ TEST(error, prepend_error_path) {
     sn::prepend_error_path(nullptr, 0);
 }
 
+TEST(error, path_without_message) {
+    sn::error e;
+    e.prepend_path("y");
+    e.prepend_path("x");
+    EXPECT_EQ(e.message(), "");
+    EXPECT_EQ(e.path(), "x.y");
+    EXPECT_EQ(e.what(), "x.y: ");
+}
+
 TEST(error, equality) {
     sn::error a("x");
     sn::error b("x");
@@ -107,7 +116,12 @@ TEST(error, index_types) {
     e.prepend_path(1);
     EXPECT_EQ(e.path(), "[1][2][3]");
 
-    // bool and characters are rejected, so that 'k' isn't printed as [107].
+    // Negative integer keys are fine.
+    sn::error n("x");
+    n.prepend_path(-1);
+    EXPECT_EQ(n.path(), "[-1]");
+
+    // bool, char, wchar_t and the charN_t types are rejected, so that 'k' isn't printed as [107].
     static_assert(prependable<int>);
     static_assert(prependable<const char *>);
     static_assert(!prependable<bool>);
