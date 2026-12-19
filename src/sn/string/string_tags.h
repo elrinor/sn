@@ -66,11 +66,11 @@ namespace tn {
 /**
  * Creates a tag for converting integers to/from string using bases other than 10.
  *
- * If you know your base at compile time, use `sn::base<N>` instead, it's more efficient.
+ * If you know your base at compile time, use `tn::base<N>` instead. It's more efficient.
  *
- * Example usage
+ * Example usage:
  * ```
- * std::string s = sn::to_string(64, sn::base<8>); // s = "100";
+ * std::string s = sn::to_string(64, tn::dynamic_base(8)).value(); // s == "100"
  * ```
  *
  * @param value                         Base value.

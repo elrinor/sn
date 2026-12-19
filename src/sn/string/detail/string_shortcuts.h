@@ -12,8 +12,8 @@
 /**
  * @internal
  *
- * Same as `SN_DECLARE_STRING_FUNCTIONS`, but `to_string` takes `TYPE` by value. This can result in better codegen on
- * most architectures as the 1st arg can now be passed in registers.
+ * Same as `SN_DECLARE_STRING_FUNCTIONS`, but `to_string` takes `TYPE` by value. This can give better codegen on most
+ * architectures because the first argument can be passed in registers.
  */
 #define _SN_DECLARE_STRING_FUNCTIONS_BY_VALUE(TYPE, ... /* TAGS */) \
     [[nodiscard]] bool to_string(TYPE src, std::string *dst, sn::error *err __VA_OPT__(,) __VA_ARGS__); \

@@ -9,8 +9,8 @@
 /**
  * @internal
  *
- * Same as `SN_DECLARE_@UPPER@_FUNCTIONS`, but `to_@LOWER@` takes `TYPE` by value. This can result in better codegen on
- * most architectures as the 1st arg can now be passed in registers.
+ * Same as `SN_DECLARE_@UPPER@_FUNCTIONS`, but `to_@LOWER@` takes `TYPE` by value. This can give better codegen on most
+ * architectures because the first argument can be passed in registers.
  */
 #define _SN_DECLARE_@UPPER@_FUNCTIONS_BY_VALUE(TYPE, ... /* TAGS */) \
     [[nodiscard]] bool to_@LOWER@(TYPE src, @DST@, sn::error *err __VA_OPT__(,) __VA_ARGS__); \

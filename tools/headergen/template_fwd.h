@@ -24,16 +24,17 @@
  * [[nodiscard]] bool from_@LOWER@(@SRC@, TYPE *dst, sn::error *err);
  * ```
  *
- * Both functions should return `true` on success. On failure, they should return `false`, and if `err` is not null,
- * write a description of the problem into `*err`. `*err` must not be touched on success. `err` should be passed through
- * when (de)serializing nested values.
+ * On success, both functions overwrite `*dst`, leave `*err` alone and return `true`. On failure, they report the
+ * reason with `sn::report_to_@LOWER@_error` or `sn::report_from_@LOWER@_error` and return `false`. Pass `err` through
+ * to nested calls. A nested call that fails has already reported the reason, so only add your part of the path with
+ * `sn::prepend_error_path`. See `docs/error_handling.md`.
  *
- * If you pass any tag types to this macro, they will be appended as additional arguments to the declared `@TYPE@`
- * functions. Note that tags are always passed by value.
+ * If you pass any tag types to this macro, they are appended as additional arguments to the declared `@TYPE@`
+ * functions. Tags are always passed by value.
  *
  * A typical way to use this macro is:
- * - Invoke it in a header file for your type.
- * - Implement all functions in the cpp file.
+ * - Invoke it in a header file for your type
+ * - Implement both functions in a cpp file
  *
  * @param TYPE                          Type to generate `@TYPE@` function declarations for.
  * @param ...                           Tags, if any.
