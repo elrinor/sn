@@ -1,3 +1,6 @@
+//
+// This header is auto-generated using the headergen tool in /tools.
+//
 #pragma once
 
 #include <string>
@@ -44,11 +47,8 @@ template<class T, sn::concepts::tag... Tags>
 [[nodiscard]] sn::expected<std::string> to_string(const T &src, Tags... tags) {
     sn::expected<std::string> result;
     sn::error error;
-    if (!sn::detail::do_to_string(src, &*result, &error, tags...)) [[unlikely]] {
-        if (error.message().empty()) // An extension point failed without saying why.
-            error = sn::detail::make_to_string_error(sn::type_name<T>(), {});
+    if (!sn::detail::do_to_string(src, &*result, &error, tags...)) [[unlikely]]
         result = std::unexpected(std::move(error));
-    }
     return result;
 }
 
@@ -81,17 +81,14 @@ template<class T, sn::concepts::tag... Tags>
 [[nodiscard]] sn::expected<T> from_string(std::string_view src, Tags... tags) {
     sn::expected<T> result;
     sn::error error;
-    if (!sn::detail::do_from_string(src, &*result, &error, tags...)) [[unlikely]] {
-        if (error.message().empty()) // An extension point failed without saying why.
-            error = sn::detail::make_from_string_error(src, sn::type_name<T>(), {});
+    if (!sn::detail::do_from_string(src, &*result, &error, tags...)) [[unlikely]]
         result = std::unexpected(std::move(error));
-    }
     return result;
 }
 
 /**
- * Reports that `src` couldn't be serialized. Call it from a `to_string` extension point when serialization fails, and
- * pass the extension point's own `src`, `dst` and `err`.
+ * Reports that `src` couldn't be serialized. Call it from a `to_string` extension point when serialization fails,
+ * pass the extension point's own `src`, `dst` and `err`, then return `false`.
  *
  * Writes an error that names `T` and `reason` into `*err`. Does nothing if `err` is `nullptr`.
  *
@@ -108,7 +105,7 @@ void report_to_string_error([[maybe_unused]] const T &src, [[maybe_unused]] std:
 
 /**
  * Reports that `src` couldn't be deserialized. Call it from a `from_string` extension point when deserialization
- * fails, and pass the extension point's own `src`, `dst` and `err`.
+ * fails, pass the extension point's own `src`, `dst` and `err`, then return `false`.
  *
  * Writes an error that names `src`, `T` and `reason` into `*err`. Does nothing if `err` is `nullptr`.
  *

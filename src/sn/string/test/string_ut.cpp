@@ -3,10 +3,12 @@
 #include <string_view>
 #include <functional> // For std::identity.
 #include <type_traits>
+#include <vector>
 
 #include <gtest/gtest.h> // NOLINT: not a C system header.
 
 #include "sn/core/globals.h"
+#include "sn/core/type_name.h"
 #include "sn/reflection/class_reflection_data.h"
 #include "sn/string/string.h"
 #include "sn/string/detail/small_string_capacity.h"
@@ -445,6 +447,37 @@ bool from_string(std::string_view src, point *dst, sn::error *err) {
 }
 } // namespace pointns
 
+namespace pointns {
+struct polyline {
+    std::vector<point> points;
+};
+
+SN_DECLARE_STRING_FUNCTIONS(polyline)
+
+bool to_string(const polyline &, std::string *, sn::error *) {
+    return false; // Not needed for the tests.
+}
+
+bool from_string(std::string_view src, polyline *dst, sn::error *err) {
+    dst->points.clear();
+    std::size_t index = 0;
+    while (true) {
+        std::size_t pos = src.find(';');
+        point p;
+        if (!sn::from_string(src.substr(0, pos), &p, err)) {
+            sn::prepend_error_path(err, index);
+            sn::prepend_error_path(err, "points");
+            return false;
+        }
+        dst->points.push_back(p);
+        index++;
+        if (pos == std::string_view::npos)
+            return true;
+        src.remove_prefix(pos + 1);
+    }
+}
+} // namespace pointns
+
 TEST(string, composite) {
     EXPECT_EQ(sn::to_string(pointns::point{1, 2}), "1,2");
     EXPECT_EQ(sn::from_string<pointns::point>("1,2"), (pointns::point{1, 2}));
@@ -462,15 +495,24 @@ TEST(string, composite) {
     EXPECT_TRUE(no_comma.error().message().ends_with(": missing a comma")) << no_comma.error().message();
     EXPECT_EQ(no_comma.error().path(), "");
 
-    // Fails the same way with nullptr as err.
+    // Also fails with nullptr as err.
     pointns::point p;
     EXPECT_FALSE(sn::from_string("1,zz", &p, nullptr));
+
+    // Nested paths, same as in docs/error_handling.md.
+    EXPECT_EQ(sn::from_string<pointns::polyline>("1,2;3,4").value().points.size(), 2);
+    EXPECT_EQ(sn::from_string<pointns::polyline>("1,2;3,zz").error().what(), "points[1].y: 'zz' is not a number");
 }
 
 namespace silentns {
 struct silent {};
 
+struct outer {
+    silent s;
+};
+
 SN_DECLARE_STRING_FUNCTIONS(silent)
+SN_DECLARE_STRING_FUNCTIONS(outer)
 
 bool to_string(const silent &, std::string *, sn::error *) {
     return false;
@@ -479,18 +521,42 @@ bool to_string(const silent &, std::string *, sn::error *) {
 bool from_string(std::string_view, silent *, sn::error *) {
     return false;
 }
+
+bool to_string(const outer &src, std::string *dst, sn::error *err) {
+    if (!sn::to_string(src.s, dst, err)) {
+        sn::prepend_error_path(err, "s");
+        return false;
+    }
+    return true;
+}
+
+bool from_string(std::string_view src, outer *dst, sn::error *err) {
+    if (!sn::from_string(src, &dst->s, err)) {
+        sn::prepend_error_path(err, "s");
+        return false;
+    }
+    return true;
+}
 } // namespace silentns
 
 TEST(string, failure_without_report) {
-    // An extension point that fails without reporting still gives a message in the sn::expected form.
-    sn::expected<std::string> to = sn::to_string(silentns::silent());
-    ASSERT_FALSE(to.has_value());
-    EXPECT_TRUE(to.error().message().starts_with("Cannot serialize value of type '")) << to.error().message();
-    EXPECT_TRUE(to.error().message().ends_with("silent' to string")) << to.error().message();
+    // If an extension point fails without saying why, sn fills in a message that names the type that failed.
+    std::string type_name(sn::type_name<silentns::silent>());
+    std::string to_message = "Cannot serialize value of type '" + type_name + "' to string";
+    std::string from_message = "Cannot deserialize 'x' as '" + type_name + "'";
 
-    sn::expected<silentns::silent> from = sn::from_string<silentns::silent>("x");
-    ASSERT_FALSE(from.has_value());
-    EXPECT_TRUE(from.error().message().starts_with("Cannot deserialize 'x' as '")) << from.error().message();
+    EXPECT_EQ(sn::to_string(silentns::silent()).error().what(), to_message);
+    EXPECT_EQ(sn::from_string<silentns::silent>("x").error().what(), from_message);
+
+    // Paths added by outer extension points are kept.
+    EXPECT_EQ(sn::to_string(silentns::outer()).error().what(), "s: " + to_message);
+    EXPECT_EQ(sn::from_string<silentns::outer>("x").error().what(), "s: " + from_message);
+
+    // Same for the bool form.
+    std::string dst;
+    sn::error err;
+    EXPECT_FALSE(sn::to_string(silentns::outer(), &dst, &err));
+    EXPECT_EQ(err.what(), "s: " + to_message);
 }
 
 namespace positivens {
@@ -522,10 +588,9 @@ bool from_string(std::string_view src, positive *dst, sn::error *err) {
 TEST(string, report_to_string_error) {
     EXPECT_EQ(sn::to_string(positivens::positive{5}), "5");
 
-    sn::expected<std::string> result = sn::to_string(positivens::positive{-5});
-    ASSERT_FALSE(result.has_value());
-    EXPECT_TRUE(result.error().message().starts_with("Cannot serialize value of type '")) << result.error().message();
-    EXPECT_TRUE(result.error().message().ends_with("positive' to string: must be positive")) << result.error().message();
+    std::string type_name(sn::type_name<positivens::positive>());
+    EXPECT_EQ(sn::to_string(positivens::positive{-5}).error().what(),
+              "Cannot serialize value of type '" + type_name + "' to string: must be positive");
 
     std::string dst;
     EXPECT_FALSE(sn::to_string(positivens::positive{-5}, &dst, nullptr));
@@ -581,6 +646,7 @@ TEST(string, unsupported) {
     check_unsupported<sn::case_sensitivity>();
     check_unsupported<unsupportedns::box<sn::case_sensitivity>>();
     check_unsupported<sn::class_reflection<>>();
+    check_unsupported<sn::field_reflection<int, int, int>>();
 }
 
 TEST(string, number_error_messages) {

@@ -40,7 +40,7 @@ static sn::error make_number_from_string_error(std::string_view src, std::string
  * returned by `std::from_chars` or a similar function. Does nothing if `err` is `nullptr`.
  */
 template<class T>
-void report_number_from_string_error(std::string_view src, [[maybe_unused]] T *dst, sn::error *err, std::errc error) {
+static void report_number_from_string_error(std::string_view src, [[maybe_unused]] T *dst, sn::error *err, std::errc error) {
     if (err) [[unlikely]]
         *err = make_number_from_string_error(src, sn::type_name<T>(), error);
 }

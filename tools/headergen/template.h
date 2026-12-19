@@ -1,3 +1,6 @@
+//
+// This header is auto-generated using the headergen tool in /tools.
+//
 #pragma once
 @INCLUDES@
 #include <expected> // For std::unexpected.
@@ -41,11 +44,8 @@ template<class T, sn::concepts::tag... Tags>
 [[nodiscard]] sn::expected<@TYPE@> to_@LOWER@(const T &src, Tags... tags) {
     sn::expected<@TYPE@> result;
     sn::error error;
-    if (!sn::detail::do_to_@LOWER@(src, &*result, &error, tags...)) [[unlikely]] {
-        if (error.message().empty()) // An extension point failed without saying why.
-            error = sn::detail::make_to_@LOWER@_error(sn::type_name<T>(), {});
+    if (!sn::detail::do_to_@LOWER@(src, &*result, &error, tags...)) [[unlikely]]
         result = std::unexpected(std::move(error));
-    }
     return result;
 }
 
@@ -78,17 +78,14 @@ template<class T, sn::concepts::tag... Tags>
 [[nodiscard]] sn::expected<T> from_@LOWER@(@SRC@, Tags... tags) {
     sn::expected<T> result;
     sn::error error;
-    if (!sn::detail::do_from_@LOWER@(src, &*result, &error, tags...)) [[unlikely]] {
-        if (error.message().empty()) // An extension point failed without saying why.
-            error = sn::detail::make_from_@LOWER@_error(src, sn::type_name<T>(), {});
+    if (!sn::detail::do_from_@LOWER@(src, &*result, &error, tags...)) [[unlikely]]
         result = std::unexpected(std::move(error));
-    }
     return result;
 }
 
 /**
- * Reports that `src` couldn't be serialized. Call it from a `to_@LOWER@` extension point when serialization fails, and
- * pass the extension point's own `src`, `dst` and `err`.
+ * Reports that `src` couldn't be serialized. Call it from a `to_@LOWER@` extension point when serialization fails,
+ * pass the extension point's own `src`, `dst` and `err`, then return `false`.
  *
  * Writes an error that names `T` and `reason` into `*err`. Does nothing if `err` is `nullptr`.
  *
@@ -105,7 +102,7 @@ void report_to_@LOWER@_error([[maybe_unused]] const T &src, [[maybe_unused]] @DS
 
 /**
  * Reports that `src` couldn't be deserialized. Call it from a `from_@LOWER@` extension point when deserialization
- * fails, and pass the extension point's own `src`, `dst` and `err`.
+ * fails, pass the extension point's own `src`, `dst` and `err`, then return `false`.
  *
  * Writes an error that names `src`, `T` and `reason` into `*err`. Does nothing if `err` is `nullptr`.
  *
