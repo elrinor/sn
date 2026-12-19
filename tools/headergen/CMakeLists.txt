@@ -4,6 +4,11 @@ if (SN_BUILD_TOOLS)
     add_custom_target(sn_generate_headers)
 endif ()
 
+# Generates <name>.h, <name>_fwd.h, <name>_concepts.h, detail/<name>_dispatch.h and detail/<name>_shortcuts.h in DIR
+# from the templates in this folder. Each format also needs these hand-written files in DIR:
+# - detail/<name>_builtins.h with the builtin to_<name> / from_<name> functions in sn::detail::builtins
+# - detail/<name>_errors.h with sn::detail::make_to_<name>_error(type_name, reason) and
+#   sn::detail::make_from_<name>_error(src, type_name, reason), which return an sn::error
 function(add_generate_headers TARGET_NAME)
     if (SN_BUILD_TOOLS)
         cmake_parse_arguments(PARSE_ARGV 1

@@ -115,10 +115,12 @@ jobs:
 
       # Generated headers are committed, so they must match what headergen produces from the templates.
       - name: '[linux-x86_64] Check generated headers'
-        if: matrix.platform == 'linux' && matrix.architecture == 'x86_64'
+        if: ${{ !cancelled() && matrix.platform == 'linux' && matrix.architecture == 'x86_64' }}
         run: |
           cmake --build build-lint --target sn_generate_headers
-          git diff --exit-code
+          git status --porcelain -- src
+          git diff --exit-code -- src
+          test -z "$(git status --porcelain -- src)"
 
       - name: 'Build and test'
         run: |
