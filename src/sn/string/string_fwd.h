@@ -27,10 +27,13 @@
  * [[nodiscard]] bool from_string(std::string_view src, TYPE *dst, sn::error *err);
  * ```
  *
- * On success, both functions overwrite `*dst`, leave `*err` alone and return `true`. On failure, they report the
- * reason with `sn::report_to_string_error` or `sn::report_from_string_error` and return `false`. Pass `err` through
- * to nested calls. A nested call that fails has already reported the reason, so only add your part of the path with
- * `sn::prepend_error_path`. See `docs/error_handling.md`.
+ * Your implementations must:
+ * - On success, overwrite `*dst`, leave `*err` alone and return `true`
+ * - If your code finds the problem, call `sn::report_to_string_error` or `sn::report_from_string_error` and return
+ *   `false`
+ * - If a nested call fails, add your part of the path with `sn::prepend_error_path` and return `false`
+ *
+ * Pass `err` through to nested calls. See `docs/error_handling.md`.
  *
  * If you pass any tag types to this macro, they are appended as additional arguments to the declared `std::string`
  * functions. Tags are always passed by value.

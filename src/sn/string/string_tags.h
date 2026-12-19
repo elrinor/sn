@@ -66,7 +66,7 @@ namespace tn {
 /**
  * Creates a tag for converting integers to/from string using bases other than 10.
  *
- * If you know your base at compile time, use `tn::base<N>` instead. It's more efficient.
+ * If you know your base at compile time, use `tn::base<N>` instead. It's faster for bases 2, 8, 10 and 16.
  *
  * Example usage:
  * ```

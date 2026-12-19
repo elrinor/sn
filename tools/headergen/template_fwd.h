@@ -24,10 +24,13 @@
  * [[nodiscard]] bool from_@LOWER@(@SRC@, TYPE *dst, sn::error *err);
  * ```
  *
- * On success, both functions overwrite `*dst`, leave `*err` alone and return `true`. On failure, they report the
- * reason with `sn::report_to_@LOWER@_error` or `sn::report_from_@LOWER@_error` and return `false`. Pass `err` through
- * to nested calls. A nested call that fails has already reported the reason, so only add your part of the path with
- * `sn::prepend_error_path`. See `docs/error_handling.md`.
+ * Your implementations must:
+ * - On success, overwrite `*dst`, leave `*err` alone and return `true`
+ * - If your code finds the problem, call `sn::report_to_@LOWER@_error` or `sn::report_from_@LOWER@_error` and return
+ *   `false`
+ * - If a nested call fails, add your part of the path with `sn::prepend_error_path` and return `false`
+ *
+ * Pass `err` through to nested calls. See `docs/error_handling.md`.
  *
  * If you pass any tag types to this macro, they are appended as additional arguments to the declared `@TYPE@`
  * functions. Tags are always passed by value.

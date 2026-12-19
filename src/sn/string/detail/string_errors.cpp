@@ -20,7 +20,8 @@ sn::error make_to_string_error(std::string_view type_name, std::string_view reas
 }
 
 sn::error make_enum_to_string_error(std::string_view type_name, std::uint64_t value, bool is_signed) {
-    // Undo the cast to std::uint64_t in type_erase_enum_reflection() so that negative values print correctly.
+    // enum_to_string() casts the value to std::uint64_t. Cast it back for signed enums so that negative values print
+    // correctly.
     std::string value_string = is_signed ? sn::detail::format("{}", static_cast<std::int64_t>(value)) : sn::detail::format("{}", value);
     return sn::error(sn::detail::format("Cannot serialize provided enum value '{}' of type '{}' to string", value_string, type_name));
 }

@@ -19,8 +19,8 @@ static void benchmark_double_to_string(benchmark::State &state) {
 }
 
 static void benchmark_double_to_new_string(benchmark::State &state) {
-    // Unlike the benchmark above, this one uses the sn::expected form, which creates a new string every time. So it
-    // also measures allocations and the sn::expected overhead.
+    // Unlike the benchmark above, this one uses the sn::expected form, which creates a new string every time. All results
+    // here fit in the small string buffer, so nothing is allocated.
     for (auto _ : state) {
         benchmark::DoNotOptimize(sn::to_string(0.5));
         benchmark::DoNotOptimize(sn::to_string(3.14159));
