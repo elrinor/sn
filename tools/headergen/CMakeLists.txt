@@ -52,6 +52,8 @@ function(add_generate_headers TARGET_NAME)
                 "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/template.h"
                 "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/template_concepts.h"
                 "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/template_fwd.h"
+                "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/detail/template_dispatch.h"
+                "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/detail/template_shortcuts.h"
         )
 
         add_dependencies(sn_generate_headers ${TARGET_NAME})

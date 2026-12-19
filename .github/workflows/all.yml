@@ -113,6 +113,13 @@ jobs:
           cmake -B build-lint -S . -DCMAKE_BUILD_TYPE=Debug
           cmake --build build-lint --target lint_all
 
+      # Generated headers are committed, so they must match what headergen produces from the templates.
+      - name: '[linux-x86_64] Check generated headers'
+        if: matrix.platform == 'linux' && matrix.architecture == 'x86_64'
+        run: |
+          cmake --build build-lint --target sn_generate_headers
+          git diff --exit-code
+
       - name: 'Build and test'
         run: |
           scripts/build_test_all.sh -j4 "${{matrix.platform}}" "${{matrix.architecture}}" "."
